@@ -428,6 +428,7 @@ export default function CuentaCorriente() {
                                 ))}
                               </tbody>
                             </table>
+                            {v.nota_precio && <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}>{v.nota_precio}. Los precios de arriba ya lo incluyen.</p>}
                             {v.pagos.length > 0 && (
                               <div style={{ marginTop: 6, fontSize: 13 }}>
                                 <strong>Pagos de esta venta:</strong>
