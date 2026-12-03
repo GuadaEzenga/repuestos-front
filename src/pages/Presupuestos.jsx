@@ -4,7 +4,7 @@ import { coincideTexto } from '../utils/busqueda';
 import { parseNumero } from '../utils/numero';
 import { useUi } from '../context/UiContext';
 import FacturacionForm from '../components/FacturacionForm';
-import { METODOS_PAGO, calcularTotalVenta, esMetodoCredito, labelMetodo, opcionesCuotas, formatoPct } from '../utils/pagos';
+import { METODOS_PAGO, calcularTotalVenta, clienteEsTecnico, esMetodoCredito, labelMetodo, opcionesCuotas, formatoPct } from '../utils/pagos';
 import { precioListaProducto, textoOferta, aplicaOferta } from '../utils/ofertas';
 import Miniatura from '../components/Miniatura';
 import { lineasCarritoDesdeItems } from '../utils/kits';
@@ -169,13 +169,14 @@ export default function Presupuestos() {
     setExpandido({});
     setLineasSeleccionadas(new Set());
     setDescuentoLote('');
+    let clientePresupuesto = null;
     if (p.cliente_id) {
-      const cliente = await api.get(`/clientes/${p.cliente_id}`);
-      setClienteSeleccionado(cliente);
+      clientePresupuesto = await api.get(`/clientes/${p.cliente_id}`);
+      setClienteSeleccionado(clientePresupuesto);
     } else {
       setClienteSeleccionado(null);
     }
-    setTecnicoManual(!p.cliente_id && Number(detalle.descuento_tecnico_pct) === 1);
+    setTecnicoManual(Number(detalle.descuento_tecnico_pct) === 1 && !clienteEsTecnico(clientePresupuesto));
     setBusquedaCliente('');
     setNotas(p.notas || '');
     setTitulo(p.titulo || '');
@@ -190,7 +191,7 @@ export default function Presupuestos() {
 
   // Todos los clientes de la agenda son tecnicos -- si hay uno seleccionado
   // se usa la tabla tecnico, si no la publica (venta/presupuesto de mostrador).
-  const esTecnico = !!clienteSeleccionado || tecnicoManual;
+  const esTecnico = clienteEsTecnico(clienteSeleccionado) || tecnicoManual;
 
   // Precio de cada línea en vivo según la forma de pago (los productos en
   // oferta cambian de precio según el método, ver utils/ofertas.js).
@@ -499,7 +500,7 @@ export default function Presupuestos() {
   function armarBody() {
     return {
       cliente_id: clienteSeleccionado?.id || null,
-      tecnico: !clienteSeleccionado && tecnicoManual,
+      tecnico: tecnicoManual,
       items: itemsParaEnviar(),
       metodo_pago: metodoPago,
       cuotas: esMetodoCredito(metodoPago) ? cuotas : null,
@@ -891,10 +892,17 @@ export default function Presupuestos() {
               <h2>Cliente</h2>
               {clienteSeleccionado ? (
                 <div className="cliente-chip">
-                  <span>{clienteSeleccionado.nombre} {clienteSeleccionado.apellido} <span className="muted">· técnico</span></span>
+                  <span>{clienteSeleccionado.nombre} {clienteSeleccionado.apellido} <span className="muted">· {clienteEsTecnico(clienteSeleccionado) ? 'técnico' : 'sin descuentos'}</span></span>
                   <button type="button" onClick={() => setClienteSeleccionado(null)} className="btn-link-danger">Quitar</button>
                 </div>
-              ) : (
+              ) : null}
+              {clienteSeleccionado && !clienteEsTecnico(clienteSeleccionado) && (
+                <label className="tilde-chico" title="Aplica el precio de técnico solo en este presupuesto">
+                  <input type="checkbox" checked={tecnicoManual} onChange={(e) => setTecnicoManual(e.target.checked)} />
+                  Aplicar precio técnico igual (solo este presupuesto)
+                </label>
+              )}
+              {!clienteSeleccionado && (
                 <>
                   <input
                     className="buscador"

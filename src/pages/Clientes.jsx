@@ -6,7 +6,7 @@ import { textoFormaPago } from '../utils/pagos';
 import { CONDICIONES_FISCALES } from '../components/FacturacionForm';
 
 const PAGE_SIZE = 50;
-const CLIENTE_VACIO = { nombre: '', nombre_negocio: '', telefono: '', email: '', notas: '' };
+const CLIENTE_VACIO = { nombre: '', nombre_negocio: '', telefono: '', email: '', notas: '', es_tecnico: true };
 const DATO_VACIO = { condicion_fiscal: 'Responsable Inscripto', tipo_documento: 'CUIT', documento: '', razon_social: '', direccion: '' };
 
 function formatoMoneda(valor) {
@@ -119,6 +119,7 @@ function DetalleCliente({ clienteId, onActualizado }) {
         telefono: data.telefono || '',
         email: data.email || '',
         notas: data.notas || '',
+        es_tecnico: Number(data.es_tecnico) !== 0,
       });
     } catch (err) {
       setError(err.message);
@@ -179,6 +180,15 @@ function DetalleCliente({ clienteId, onActualizado }) {
         <div className="form-row">
           <label className="campo"><span>Teléfono</span><input value={form.telefono} onChange={(e) => setForm((f) => ({ ...f, telefono: e.target.value }))} /></label>
           <label className="campo"><span>Mail</span><input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} /></label>
+        </div>
+        <div className="form-row">
+          <label className="campo">
+            <span>Tipo de cliente</span>
+            <select value={form.es_tecnico ? 'si' : 'no'} onChange={(e) => setForm((f) => ({ ...f, es_tecnico: e.target.value === 'si' }))}>
+              <option value="si">Técnico (precios con descuento)</option>
+              <option value="no">Sin descuentos (precio público)</option>
+            </select>
+          </label>
         </div>
         <label className="campo"><span>Notas</span><input value={form.notas} onChange={(e) => setForm((f) => ({ ...f, notas: mayus(e.target.value) }))} /></label>
         {error && <p className="login-error">{error}</p>}
@@ -397,6 +407,13 @@ export default function Clientes() {
                 <span>Nombre empresa (opcional)</span>
                 <input value={nuevo.nombre_negocio} onChange={(e) => setNuevo((n) => ({ ...n, nombre_negocio: mayus(e.target.value) }))} />
               </label>
+              <label className="campo">
+                <span>Tipo de cliente</span>
+                <select value={nuevo.es_tecnico ? 'si' : 'no'} onChange={(e) => setNuevo((n) => ({ ...n, es_tecnico: e.target.value === 'si' }))}>
+                  <option value="si">Técnico (con descuentos)</option>
+                  <option value="no">Sin descuentos</option>
+                </select>
+              </label>
             </div>
             <div className="form-row">
               <label className="campo">
@@ -465,16 +482,17 @@ export default function Clientes() {
           <>
             <table className="simple-table">
               <thead>
-                <tr><th>Nombre</th><th>Empresa</th><th>Teléfono</th><th>Datos de facturación</th><th /></tr>
+                <tr><th>Nombre</th><th>Tipo</th><th>Empresa</th><th>Teléfono</th><th>Datos de facturación</th><th /></tr>
               </thead>
               <tbody>
                 {clientesVisibles.length === 0 && (
-                  <tr><td colSpan={5} className="muted">Sin clientes que coincidan</td></tr>
+                  <tr><td colSpan={6} className="muted">Sin clientes que coincidan</td></tr>
                 )}
                 {clientesVisibles.map((c) => (
                   <Fragment key={c.id}>
                     <tr>
                       <td><strong>{nombreCompleto(c)}</strong></td>
+                      <td>{Number(c.es_tecnico) === 0 ? <span className="muted">Sin descuentos</span> : 'Técnico'}</td>
                       <td>{c.nombre_negocio || '—'}</td>
                       <td>{c.telefono || '—'}</td>
                       <td className="muted" style={{ fontSize: 12 }}>{c.facturacion_resumen || 'Sin datos'}</td>
@@ -489,7 +507,7 @@ export default function Clientes() {
                     </tr>
                     {abierto === c.id && (
                       <tr>
-                        <td colSpan={5} style={{ background: 'var(--bg)' }}>
+                        <td colSpan={6} style={{ background: 'var(--bg)' }}>
                           <DetalleCliente clienteId={c.id} onActualizado={refrescarFila} />
                         </td>
                       </tr>

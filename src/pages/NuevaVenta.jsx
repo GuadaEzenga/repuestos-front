@@ -5,7 +5,7 @@ import { coincideTexto } from '../utils/busqueda';
 import { parseNumero } from '../utils/numero';
 import { useUi } from '../context/UiContext';
 import FacturacionForm from '../components/FacturacionForm';
-import { METODOS_PAGO, calcularTotalVenta, esMetodoCredito, labelMetodo, opcionesCuotas, formatoPct } from '../utils/pagos';
+import { METODOS_PAGO, calcularTotalVenta, clienteEsTecnico, esMetodoCredito, labelMetodo, opcionesCuotas, formatoPct } from '../utils/pagos';
 import { precioListaProducto, textoOferta, aplicaOferta } from '../utils/ofertas';
 import Miniatura from '../components/Miniatura';
 import { lineasCarritoDesdeItems } from '../utils/kits';
@@ -71,7 +71,7 @@ export default function NuevaVenta() {
   const [busquedaCliente, setBusquedaCliente] = useState('');
   const [mostrarNuevoCliente, setMostrarNuevoCliente] = useState(false);
   const [guardandoClienteRapido, setGuardandoClienteRapido] = useState(false);
-  const [nuevoCliente, setNuevoCliente] = useState({ nombre: '', telefono: '' });
+  const [nuevoCliente, setNuevoCliente] = useState({ nombre: '', telefono: '', es_tecnico: true });
 
   const [metodoPago, setMetodoPago] = useState('efectivo');
   const [cuotas, setCuotas] = useState(1);
@@ -139,7 +139,7 @@ export default function NuevaVenta() {
   // Todos los clientes de la agenda son tecnicos -- si hay uno seleccionado,
   // se usa la tabla de descuentos tecnico; si no (venta de mostrador), la
   // publica. Misma logica que el backend (ver utils/pagos.js).
-  const esTecnico = !!clienteSeleccionado || tecnicoManual;
+  const esTecnico = clienteEsTecnico(clienteSeleccionado) || tecnicoManual;
 
   // Precio de cada línea: se calcula en vivo con la forma de pago elegida,
   // porque los productos en oferta tienen un precio distinto según el método
@@ -290,7 +290,8 @@ export default function NuevaVenta() {
     setDescuentoLote('');
     setTotalManual('');
     setClienteSeleccionado(null);
-    setTecnicoManual(Number(detalle.descuento_tecnico_pct) === 1 && !detalle.cliente_id);
+    const clienteDelPresupuesto = detalle.cliente_id ? clientesTodos.find((c) => String(c.id) === String(detalle.cliente_id)) : null;
+    setTecnicoManual(Number(detalle.descuento_tecnico_pct) === 1 && !clienteEsTecnico(clienteDelPresupuesto));
     setEnCuenta(false);
     setTituloCC('');
     setPresupuestoCargado(detalle.numero);
@@ -451,7 +452,7 @@ export default function NuevaVenta() {
       setMostrarNuevoCliente(false);
       setBusquedaCliente('');
       setClienteBuscadorEnfocado(false);
-      setNuevoCliente({ nombre: '', telefono: '' });
+      setNuevoCliente({ nombre: '', telefono: '', es_tecnico: true });
       toast('Cliente creado ✓');
     } catch (err) {
       toast(err.message, { type: 'error', duration: 5000 });
@@ -507,7 +508,7 @@ export default function NuevaVenta() {
         detalle_kits: detalleKits,
         cuotas: esMetodoCredito(metodoPago) ? Number(cuotas) || 1 : null,
         facturacion: facturacionVenta.facturacion,
-        tecnico: !clienteSeleccionado && tecnicoManual,
+        tecnico: tecnicoManual,
         en_cuenta_corriente: enCuenta,
         titulo_cc: enCuenta ? tituloCC.trim() || null : null,
       };
@@ -534,7 +535,7 @@ export default function NuevaVenta() {
         notas: notas || null,
         titulo: tituloPresupuesto || null,
         detalle_kits: detalleKits,
-        tecnico: !clienteSeleccionado && tecnicoManual,
+        tecnico: tecnicoManual,
       });
       nuevaVentaLimpia();
       setPresupuestoGuardado(presupuesto);
@@ -939,11 +940,18 @@ export default function NuevaVenta() {
               <div className="cliente-chip">
                 <div>
                   <span>{clienteSeleccionado.nombre} {clienteSeleccionado.apellido || ''}</span>
-                  <div className="muted" style={{ fontSize: 12 }}>Cliente técnico</div>
+                  <div className="muted" style={{ fontSize: 12 }}>{clienteEsTecnico(clienteSeleccionado) ? 'Cliente técnico (con descuentos)' : 'Cliente sin descuentos'}</div>
                 </div>
                 <button type="button" onClick={() => setClienteSeleccionado(null)} className="btn-link-danger">Quitar</button>
               </div>
-            ) : (
+            ) : null}
+            {clienteSeleccionado && !clienteEsTecnico(clienteSeleccionado) && (
+              <label className="tilde-chico" title="Aplica el precio de técnico solo en esta venta">
+                <input type="checkbox" checked={tecnicoManual} onChange={(e) => setTecnicoManual(e.target.checked)} />
+                Aplicar precio técnico igual (solo esta venta)
+              </label>
+            )}
+            {!clienteSeleccionado && (
               <>
                 <input
                   className="buscador"
@@ -972,6 +980,10 @@ export default function NuevaVenta() {
                   <div className="nuevo-cliente-form">
                     <input placeholder="Nombre completo" value={nuevoCliente.nombre} onChange={(e) => setNuevoCliente((n) => ({ ...n, nombre: e.target.value.toUpperCase() }))} />
                     <input placeholder="Teléfono" value={nuevoCliente.telefono} onChange={(e) => setNuevoCliente((n) => ({ ...n, telefono: e.target.value }))} />
+                    <select value={nuevoCliente.es_tecnico ? 'si' : 'no'} onChange={(e) => setNuevoCliente((n) => ({ ...n, es_tecnico: e.target.value === 'si' }))}>
+                      <option value="si">Cliente técnico (con descuentos)</option>
+                      <option value="no">Cliente sin descuentos</option>
+                    </select>
                     <div className="form-row">
                       <button type="button" onClick={crearClienteAlVuelo} className="btn-primary" disabled={guardandoClienteRapido}>
                         {guardandoClienteRapido ? 'Guardando...' : 'Guardar'}

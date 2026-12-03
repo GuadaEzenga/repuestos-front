@@ -157,3 +157,8 @@ export function formatoPct(n) {
   const v = Math.round(Number(n || 0) * 100) / 100 || 0;
   return `${v > 0 ? '+' : ''}${v.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`;
 }
+
+// ¿El cliente es técnico (precios con descuento)? Un cliente sin dato cuenta como técnico.
+export function clienteEsTecnico(cliente) {
+  return !!cliente && Number(cliente.es_tecnico) !== 0;
+}

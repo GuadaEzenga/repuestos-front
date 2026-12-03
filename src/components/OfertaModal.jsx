@@ -20,6 +20,7 @@ export default function OfertaModal({ producto, config, onCerrar, onGuardado }) 
   const [precio, setPrecio] = useState(existente ? String(existente.precio).replace('.', ',') : '');
   const [metodos, setMetodos] = useState(new Set(existente?.metodos?.length ? existente.metodos : ['efectivo']));
   const [hasta, setHasta] = useState(existente?.hasta || '');
+  const [fija, setFija] = useState(!!existente?.fija);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(null);
 
@@ -40,8 +41,8 @@ export default function OfertaModal({ producto, config, onCerrar, onGuardado }) 
   const precioNum = parseNumero(precio);
   const listaMetodos = METODOS_PAGO.map((m) => m.clave).filter((c) => metodos.has(c));
   const vencida = existente?.hasta && existente.hasta < hoyArgentina();
-  const prodPrueba = precioNum > 0 && listaMetodos.length > 0
-    ? { ...producto, oferta_precio: precioNum, oferta_metodos: listaMetodos, oferta_hasta: null }
+  const prodPrueba = precioNum > 0 && (fija || listaMetodos.length > 0)
+    ? { ...producto, oferta_precio: precioNum, oferta_metodos: fija ? METODOS_PAGO.map((m) => m.clave) : listaMetodos, oferta_hasta: null, oferta_fija: fija }
     : null;
 
   function totalCon(prod, metodo, esTecnico, cuotas = 1) {
@@ -56,10 +57,10 @@ export default function OfertaModal({ producto, config, onCerrar, onGuardado }) 
   async function guardar() {
     setError(null);
     if (!(precioNum > 0)) { setError('Poné el precio de la oferta.'); return; }
-    if (listaMetodos.length === 0) { setError('Elegí al menos una forma de pago.'); return; }
+    if (!fija && listaMetodos.length === 0) { setError('Elegí al menos una forma de pago.'); return; }
     setGuardando(true);
     try {
-      const actualizado = await api.put(`/productos/${producto.id}/oferta`, { precio: precioNum, metodos: listaMetodos, hasta: hasta || null });
+      const actualizado = await api.put(`/productos/${producto.id}/oferta`, { precio: precioNum, metodos: fija ? undefined : listaMetodos, fija, hasta: hasta || null });
       toast('Oferta guardada ✓');
       onGuardado?.(actualizado);
     } catch (err) {
@@ -103,6 +104,12 @@ export default function OfertaModal({ producto, config, onCerrar, onGuardado }) 
             <input inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="1500" style={{ width: 140, fontSize: 18, fontWeight: 600 }} autoFocus />
           </label>
 
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+            <input type="checkbox" className="check-grande" checked={fija} onChange={(e) => setFija(e.target.checked)} />
+            Precio fijo: el mismo precio con cualquier forma de pago (efectivo, transferencia, tarjeta, cuotas…), para público y técnico
+          </label>
+
+          {!fija && (
           <div>
             <span className="muted" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>Ese precio vale pagando con:</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px' }}>
@@ -114,6 +121,7 @@ export default function OfertaModal({ producto, config, onCerrar, onGuardado }) 
               ))}
             </div>
           </div>
+          )}
 
           <label className="campo">
             <span>Válida hasta (opcional — vacío = hasta que la saques)</span>
@@ -127,8 +135,8 @@ export default function OfertaModal({ producto, config, onCerrar, onGuardado }) 
                 <thead><tr><th>Forma de pago</th><th>Público</th><th>Técnico</th><th className="muted">Sin oferta</th></tr></thead>
                 <tbody>
                   {METODOS_PAGO.map((m) => (
-                    <tr key={m.clave} style={metodos.has(m.clave) ? { fontWeight: 600 } : undefined}>
-                      <td>{labelMetodo(m.clave)}{metodos.has(m.clave) && <span className="badge-oferta" style={{ marginLeft: 6 }}>OFERTA</span>}</td>
+                    <tr key={m.clave} style={fija || metodos.has(m.clave) ? { fontWeight: 600 } : undefined}>
+                      <td>{labelMetodo(m.clave)}{(fija || metodos.has(m.clave)) && <span className="badge-oferta" style={{ marginLeft: 6 }}>{fija ? 'PRECIO FIJO' : 'OFERTA'}</span>}</td>
                       <td>{formatoMoneda(totalCon(prodPrueba, m.clave, false))}</td>
                       <td>{formatoMoneda(totalCon(prodPrueba, m.clave, true))}</td>
                       <td className="muted">{formatoMoneda(totalCon(null, m.clave, false))}</td>

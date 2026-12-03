@@ -227,7 +227,7 @@ export default function Devoluciones() {
     // Misma lógica que el backend: con la misma forma de pago de la venta se
     // devuelve lo que pagó; con otra, se valora con el % de esa forma de pago.
     const subtotalVenta = Number(ventaSeleccionada.subtotal) || 0;
-    const esTecnicoVenta = !!ventaSeleccionada.cliente_id;
+    const esTecnicoVenta = Number(ventaSeleccionada.descuento_tecnico_pct) === 1;
     const mismaForma = metodoDevolucion === ventaSeleccionada.metodo_pago;
     const factor = mismaForma
       ? (subtotalVenta > 0 ? Number(ventaSeleccionada.total) / subtotalVenta : 1)
