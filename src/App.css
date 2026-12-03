@@ -1431,3 +1431,7 @@ textarea, select {
 }
 .vista-tabs button:hover { color: var(--text); }
 .vista-tabs button.activo { background: var(--primary); color: #fff; }
+
+/* Casilla grande para seleccionar varios productos (facil de acertar con el mouse o el dedo) */
+.check-area { display: inline-flex; align-items: center; justify-content: center; padding: 8px 10px; margin: -8px -4px; cursor: pointer; }
+.check-grande { width: 24px; height: 24px; cursor: pointer; accent-color: var(--primary, #2563eb); }

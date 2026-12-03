@@ -83,6 +83,17 @@ export default function Layout() {
   // Cerrar el panel "Más" al cambiar de página (si no, queda abierto tapando
   // la pantalla nueva) y con Escape, como el resto de los overlays de la app.
   useEffect(() => { setMostrarMas(false); }, [location.pathname]);
+
+  // Mientras el sistema esta abierto, un aviso liviano cada 4 minutos evita que
+  // el servidor se duerma por inactividad (y que el primer click despues de un
+  // rato "no traiga nada"). No usa la base de datos ni pide login.
+  useEffect(() => {
+    const base = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+    const ping = () => { fetch(`${base}/health`, { cache: 'no-store' }).catch(() => {}); };
+    ping();
+    const id = setInterval(ping, 4 * 60 * 1000);
+    return () => clearInterval(id);
+  }, []);
   useEffect(() => {
     if (!mostrarMas) return;
     function alEscape(e) { if (e.key === 'Escape') setMostrarMas(false); }

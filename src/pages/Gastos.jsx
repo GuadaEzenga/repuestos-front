@@ -56,7 +56,7 @@ export default function Gastos() {
   const [loading, setLoading] = useState(true);
   const [eliminandoId, setEliminandoId] = useState(null);
 
-  const [nuevo, setNuevo] = useState({ fecha: hoyISO(), descripcion: '', tipo: 'otros', monto: '' });
+  const [nuevo, setNuevo] = useState({ fecha: hoyISO(), descripcion: '', tipo: 'otros', monto: '', medio: 'efectivo' });
   const [nuevoTipoCustom, setNuevoTipoCustom] = useState('');
   const [guardando, setGuardando] = useState(false);
 
@@ -180,7 +180,7 @@ export default function Gastos() {
       const creado = await api.post('/gastos', { ...nuevo, tipo: tipoFinal, monto: parseNumero(nuevo.monto) });
       setGastos((prev) => [creado, ...prev]);
       if (!tipos.includes(tipoFinal)) setTipos((prev) => [...prev, tipoFinal]);
-      setNuevo({ fecha: hoyISO(), descripcion: '', tipo: 'otros', monto: '' });
+      setNuevo({ fecha: hoyISO(), descripcion: '', tipo: 'otros', monto: '', medio: 'efectivo' });
       setNuevoTipoCustom('');
       toast('Gasto cargado ✓');
     } finally {
@@ -258,6 +258,13 @@ export default function Gastos() {
               style={{ width: 120 }}
             />
           </label>
+          <label className="campo">
+            <span>Salió de</span>
+            <select value={nuevo.medio} onChange={(e) => setNuevo((n) => ({ ...n, medio: e.target.value }))}>
+              <option value="efectivo">Efectivo</option>
+              <option value="transferencia">Transferencia / banco</option>
+            </select>
+          </label>
           <button type="submit" className="btn-primary" disabled={guardando} style={{ alignSelf: 'end' }}>{guardando ? 'Agregando...' : 'Agregar'}</button>
         </form>
       </div>
@@ -289,7 +296,7 @@ export default function Gastos() {
           <>
             <table className="simple-table">
               <thead>
-                <tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Monto</th><th>Acumulado</th><th /></tr>
+                <tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Monto</th><th>Salió de</th><th>Acumulado</th><th /></tr>
               </thead>
               <tbody>
                 {gastos.length === 0 && <tr><td colSpan={6} className="muted">Sin gastos que coincidan</td></tr>}
@@ -340,6 +347,16 @@ export default function Gastos() {
                         onBlur={(e) => guardarMonto(g.id, e.target.value)}
                         style={{ width: 90 }}
                       />
+                    </td>
+                    <td>
+                      <select value={g.medio || 'efectivo'} onChange={async (e) => {
+                        const medio = e.target.value;
+                        setGastos((prev) => prev.map((x) => (x.id === g.id ? { ...x, medio } : x)));
+                        try { await api.put(`/gastos/${g.id}`, { medio }); } catch (err) { toast(err.message, { type: 'error' }); }
+                      }}>
+                        <option value="efectivo">Efectivo</option>
+                        <option value="transferencia">Transferencia</option>
+                      </select>
                     </td>
                     <td className="muted">{formatoMoneda(acumuladoPorId[g.id])}</td>
                     <td><button type="button" onClick={() => eliminarGasto(g.id)} disabled={eliminandoId === g.id} className="btn-link-danger">{eliminandoId === g.id ? 'Eliminando...' : 'Eliminar'}</button></td>

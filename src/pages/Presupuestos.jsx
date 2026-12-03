@@ -66,6 +66,8 @@ export default function Presupuestos() {
   const [textoComponente, setTextoComponente] = useState({});
   const [seleccionBusqueda, setSeleccionBusqueda] = useState(new Set());
   const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
+  // Precio de tecnico sin cargar un cliente de la agenda.
+  const [tecnicoManual, setTecnicoManual] = useState(false);
   const [busquedaCliente, setBusquedaCliente] = useState('');
   const [metodoPago, setMetodoPago] = useState('efectivo');
   const [cuotas, setCuotas] = useState(1);
@@ -145,6 +147,7 @@ export default function Presupuestos() {
     setLineasSeleccionadas(new Set());
     setDescuentoLote('');
     setClienteSeleccionado(null);
+    setTecnicoManual(false);
     setBusquedaCliente('');
     setNotas('');
     setTitulo('');
@@ -172,6 +175,7 @@ export default function Presupuestos() {
     } else {
       setClienteSeleccionado(null);
     }
+    setTecnicoManual(!p.cliente_id && Number(detalle.descuento_tecnico_pct) === 1);
     setBusquedaCliente('');
     setNotas(p.notas || '');
     setTitulo(p.titulo || '');
@@ -186,7 +190,7 @@ export default function Presupuestos() {
 
   // Todos los clientes de la agenda son tecnicos -- si hay uno seleccionado
   // se usa la tabla tecnico, si no la publica (venta/presupuesto de mostrador).
-  const esTecnico = !!clienteSeleccionado;
+  const esTecnico = !!clienteSeleccionado || tecnicoManual;
 
   // Precio de cada línea en vivo según la forma de pago (los productos en
   // oferta cambian de precio según el método, ver utils/ofertas.js).
@@ -495,6 +499,7 @@ export default function Presupuestos() {
   function armarBody() {
     return {
       cliente_id: clienteSeleccionado?.id || null,
+      tecnico: !clienteSeleccionado && tecnicoManual,
       items: itemsParaEnviar(),
       metodo_pago: metodoPago,
       cuotas: esMetodoCredito(metodoPago) ? cuotas : null,
@@ -691,12 +696,14 @@ export default function Presupuestos() {
                     const clave = `${r.kind}-${r.id}`;
                     return (
                       <li key={clave} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }} onClick={() => agregarUnItem(r)}>
-                        <input
-                          type="checkbox"
-                          checked={seleccionBusqueda.has(clave)}
-                          onChange={() => toggleSeleccionBusqueda(r)}
-                          onClick={(e) => e.stopPropagation()}
-                        />
+                        <label className="check-area" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            className="check-grande"
+                            checked={seleccionBusqueda.has(clave)}
+                            onChange={() => toggleSeleccionBusqueda(r)}
+                          />
+                        </label>
                         {r.kind === 'producto' && <Miniatura productoId={r.id} cantidadImagenes={r.cantidad_imagenes} tam={32} descripcion={r.descripcion} />}
                         <span style={{ flex: 1 }}>
                           {r.kind === 'producto' && r.codigo && <span className="muted">#{r.codigo} — </span>}{r.descripcion}
@@ -723,7 +730,7 @@ export default function Presupuestos() {
                   <>
                     <tr key={idx}>
                       <td>
-                        <input type="checkbox" checked={lineasSeleccionadas.has(idx)} onChange={() => toggleLineaSeleccionada(idx)} />
+                        <label className="check-area"><input type="checkbox" className="check-grande" checked={lineasSeleccionadas.has(idx)} onChange={() => toggleLineaSeleccionada(idx)} /></label>
                       </td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -906,6 +913,10 @@ export default function Presupuestos() {
                       ))}
                     </ul>
                   )}
+                  <label className="tilde-chico" title="Aplica el precio de técnico sin tener que cargar un cliente">
+                    <input type="checkbox" checked={tecnicoManual} onChange={(e) => setTecnicoManual(e.target.checked)} />
+                    Precio técnico (sin cargar cliente)
+                  </label>
                 </>
               )}
             </div>

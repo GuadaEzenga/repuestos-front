@@ -39,7 +39,7 @@ export default function CuentaCorriente() {
   const [totalACobrar, setTotalACobrar] = useState(0);
   const [q, setQ] = useState('');
   const [qAplicada, setQAplicada] = useState('');
-  const [soloSaldo, setSoloSaldo] = useState(true);
+  const [soloSaldo, setSoloSaldo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -54,6 +54,8 @@ export default function CuentaCorriente() {
   const [verSaldadas, setVerSaldadas] = useState(false);
   const [editForma, setEditForma] = useState(null); // { id, metodo, cuotas } de la venta cuya forma de pago se esta cambiando
   const [guardandoForma, setGuardandoForma] = useState(false);
+  const [editTitulo, setEditTitulo] = useState(null); // { id, texto }
+  const [fijarDeuda, setFijarDeuda] = useState(null); // texto del nuevo total, o null
   const [monto, setMonto] = useState('');
   const [metodo, setMetodo] = useState('efectivo');
   const [fecha, setFecha] = useState(hoyArgentina());
@@ -186,6 +188,47 @@ export default function CuentaCorriente() {
     }
   }
 
+  async function guardarTitulo() {
+    if (!editTitulo) return;
+    try {
+      await api.put(`/cuenta-corriente/venta/${editTitulo.id}/titulo`, { titulo: editTitulo.texto });
+      setEditTitulo(null);
+      await cargarCuenta(abiertoId);
+    } catch (err) {
+      toast(err.message, { type: 'error' });
+    }
+  }
+
+  async function descargarEstado(ventasIds) {
+    try {
+      const qs = ventasIds && ventasIds.length ? `?ventas=${ventasIds.join(',')}` : '';
+      const blob = await api.get(`/cuenta-corriente/cliente/${abiertoId}/estado-de-cuenta${qs}`);
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      toast(err.message, { type: 'error', duration: 6000 });
+    }
+  }
+
+  async function guardarFijarDeuda() {
+    const objetivo = parseNumero(fijarDeuda);
+    if (objetivo == null || objetivo < 0) { toast('Poné cuánto debería deber.', { type: 'error' }); return; }
+    const diff = Math.round((objetivo - cuenta.saldo) * 100) / 100;
+    if (diff === 0) { setFijarDeuda(null); return; }
+    try {
+      await api.post(`/cuenta-corriente/cliente/${abiertoId}/ajuste`, {
+        monto: diff, fecha: hoyArgentina(),
+        descripcion: `Ajuste manual de deuda (de ${moneda(cuenta.saldo)} a ${moneda(objetivo)})`,
+      });
+      toast('Deuda actualizada ✓');
+      setFijarDeuda(null);
+      await cargarCuenta(abiertoId);
+    } catch (err) {
+      toast(err.message, { type: 'error' });
+    }
+  }
+
   function pagarVenta(v) {
     cerrarForm();
     setVentaPago(v);
@@ -214,7 +257,7 @@ export default function CuentaCorriente() {
         <input type="search" placeholder="Buscar cliente..." value={q} onChange={(e) => setQ(e.target.value)} style={{ minWidth: 240 }} />
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
           <input type="checkbox" checked={soloSaldo} onChange={(e) => setSoloSaldo(e.target.checked)} />
-          Solo con saldo
+          Solo con deuda
         </label>
       </div>
 
@@ -228,7 +271,7 @@ export default function CuentaCorriente() {
             <tbody>
               {loading && <tr><td colSpan={6} className="muted">Cargando...</td></tr>}
               {!loading && clientes.length === 0 && (
-                <tr><td colSpan={6} className="muted">{soloSaldo ? 'Ningún cliente tiene saldo pendiente. Desmarcá “Solo con saldo” o buscá un cliente para ver su cuenta.' : 'Todavía no hay movimientos de cuenta corriente.'}</td></tr>
+                <tr><td colSpan={6} className="muted">{soloSaldo ? 'Ningún cliente tiene saldo pendiente. Desmarcá “Solo con deuda” o buscá un cliente para ver su cuenta.' : 'Todavía no hay movimientos de cuenta corriente.'}</td></tr>
               )}
               {!loading && clientes.map((c) => (
                 <tr key={c.id} style={{ cursor: 'pointer' }} onClick={() => abrir(c.id)}>
@@ -264,8 +307,21 @@ export default function CuentaCorriente() {
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button type="button" className="btn-primary" onClick={() => { cerrarForm(); setModo('pago'); }}>Pago a cuenta</button>
                     <button type="button" className="btn-secondary" onClick={() => { cerrarForm(); setModo('ajuste'); }}>Ajuste</button>
+                    <button type="button" className="btn-secondary" onClick={() => { cerrarForm(); setFijarDeuda(String(Math.max(0, cuenta.saldo)).replace('.', ',')); }} title="Cambiar el total que debe (queda registrado como ajuste)">Fijar deuda en…</button>
+                    <button type="button" className="btn-secondary" onClick={() => descargarEstado()} title="PDF con lo que debe, para mandarle al cliente">Descargar estado de cuenta</button>
                   </div>
                 </div>
+                {cuenta.a_favor > 0 && <p className="muted" style={{ fontSize: 12, margin: '0 0 8px' }}>Tiene {moneda(cuenta.a_favor)} a favor que no se aplicó a ninguna venta.</p>}
+                {fijarDeuda !== null && (
+                  <div className="panel" style={{ marginBottom: 12 }}>
+                    <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Ej: si debe {moneda(cuenta.saldo)} y lo querés dejar en 1.600.100. Se carga un ajuste por la diferencia, así queda el historial.</div>
+                    <div className="form-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                      <input type="text" inputMode="decimal" value={fijarDeuda} onChange={(e) => setFijarDeuda(e.target.value)} autoFocus />
+                      <button type="button" className="btn-primary" onClick={guardarFijarDeuda}>Guardar</button>
+                      <button type="button" className="btn-secondary" onClick={() => setFijarDeuda(null)}>Cancelar</button>
+                    </div>
+                  </div>
+                )}
 
                 {modo && (
                   <form onSubmit={guardarMovimiento} className="panel" style={{ marginBottom: 12 }}>
@@ -313,14 +369,15 @@ export default function CuentaCorriente() {
                   const tarjeta = (v) => {
                     const abierta = !!ventasAbiertas[v.id];
                     return (
-                      <div key={v.id} className="factura-box" style={{ marginTop: 8, opacity: v.saldada ? 0.75 : 1 }}>
+                      <div key={v.id} className="factura-box" style={{ marginTop: 8, borderLeft: `4px solid ${v.saldada ? 'var(--success)' : 'var(--danger)'}` }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                           <div>
-                            <strong>Venta #{v.numero}</strong> <span className="muted">· {fechaCorta(v.fecha)} · {labelMetodo(v.metodo_pago)}</span>
+                            <strong>Venta #{v.numero}{v.titulo ? ` — ${v.titulo}` : ''}</strong> <span className="muted">· {fechaCorta(v.fecha)} · {labelMetodo(v.metodo_pago)}</span>
                             <div className="muted" style={{ fontSize: 12 }}>
                               Total {moneda(v.total_original)}
                               {v.devuelto > 0 && ` · devolución ${moneda(v.devuelto)}`}
                               {v.pagado > 0 && ` · pagó ${moneda(v.pagado)}`}
+                              {v.aplicado > 0 && ` · pagos a cuenta aplicados ${moneda(v.aplicado)}`}
                             </div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -330,9 +387,20 @@ export default function CuentaCorriente() {
                             {!v.saldada && <button type="button" className="btn-primary" onClick={() => pagarVenta(v)}>Registrar pago</button>}
                             <button type="button" className="btn-secondary" onClick={() => setEditForma({ id: v.id, metodo: v.metodo_pago === 'cuenta_corriente' ? 'efectivo' : v.metodo_pago, cuotas: 1 })} title="Cambiar con qué precio se cobra (ej. de efectivo a transferencia)">Cambiar forma de pago</button>
                             <button type="button" className="btn-secondary" onClick={() => anularVentaCC(v)} title="Anular esta venta: vuelve el stock y deja de contar en la cuenta">Anular</button>
+                            <button type="button" className="btn-secondary" onClick={() => setEditTitulo({ id: v.id, texto: v.titulo || '' })}>{v.titulo ? 'Editar nombre' : 'Ponerle nombre'}</button>
+                            <button type="button" className="btn-secondary" onClick={() => descargarEstado([v.id])} title="PDF de este retiro/venta con el detalle y lo que falta pagar">PDF</button>
                             <button type="button" className="btn-secondary" onClick={() => setVentasAbiertas((prev) => ({ ...prev, [v.id]: !prev[v.id] }))}>{abierta ? 'Ocultar detalle' : 'Ver detalle'}</button>
                           </div>
                         </div>
+                        {editTitulo && editTitulo.id === v.id && (
+                          <div className="panel" style={{ marginTop: 8 }}>
+                            <div className="form-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                              <input type="text" maxLength={120} value={editTitulo.texto} onChange={(e) => setEditTitulo((t) => ({ ...t, texto: e.target.value }))} placeholder="Ej: repuestos para el negocio de Pérez" autoFocus style={{ minWidth: 260 }} />
+                              <button type="button" className="btn-primary" onClick={guardarTitulo}>Guardar</button>
+                              <button type="button" className="btn-secondary" onClick={() => setEditTitulo(null)}>Cancelar</button>
+                            </div>
+                          </div>
+                        )}
                         {editForma && editForma.id === v.id && (
                           <div className="panel" style={{ marginTop: 8 }}>
                             <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>Se recalcula el total con el precio de la forma de pago elegida y se actualiza lo que debe.</div>
@@ -380,6 +448,12 @@ export default function CuentaCorriente() {
                     <>
                       {lista.length === 0 && <p className="muted" style={{ margin: 0 }}>{cuenta.ventas.length === 0 ? 'Este cliente no tiene ventas a cuenta corriente.' : 'No tiene ventas pendientes.'}</p>}
                       {lista.map(tarjeta)}
+                      {cuenta.ajustes.filter((a) => !a.saldada).map((a) => (
+                        <div key={a.clave} className="factura-box" style={{ marginTop: 8, borderLeft: '4px solid var(--danger)' }}>
+                          <strong>{a.descripcion}</strong> <span className="muted">· {fechaCorta(a.fecha)} · ajuste de {moneda(a.total_original)}</span>
+                          <span style={{ color: 'var(--danger)', fontWeight: 700, marginLeft: 8 }}>Falta {moneda(a.pendiente)}</span>
+                        </div>
+                      ))}
                       {saldadas.length > 0 && (
                         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, marginTop: 10 }}>
                           <input type="checkbox" checked={verSaldadas} onChange={(e) => setVerSaldadas(e.target.checked)} />

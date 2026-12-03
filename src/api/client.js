@@ -23,15 +23,31 @@ async function request(path, { method = 'GET', body, params } = {}) {
   // ("Failed to fetch") bastante críptico. Lo traducimos a un mensaje claro
   // para que, en cualquier pantalla, el toast/error diga algo útil en vez
   // de "Failed to fetch".
+  // Render duerme el servidor si pasa un rato sin uso: el primer pedido tarda
+  // o falla mientras "despierta". Las lecturas (GET) se reintentan solas unas
+  // veces antes de rendirse; las escrituras NO (para no duplicar una venta).
+  const esLectura = method === 'GET';
+  const esperas = esLectura ? [1500, 4000, 9000] : [];
   let res;
-  try {
-    res = await fetch(url, {
-      method,
-      headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new Error('Sin conexión con el servidor. Revisá tu internet e intentá de nuevo.');
+  for (let intento = 0; ; intento += 1) {
+    try {
+      res = await fetch(url, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      if ([502, 503, 504].includes(res.status) && intento < esperas.length) {
+        await new Promise((r) => setTimeout(r, esperas[intento]));
+        continue;
+      }
+      break;
+    } catch {
+      if (intento < esperas.length) {
+        await new Promise((r) => setTimeout(r, esperas[intento]));
+        continue;
+      }
+      throw new Error('Sin conexión con el servidor. Revisá tu internet e intentá de nuevo (si recién abrís el sistema, puede estar despertando: probá en unos segundos).');
+    }
   }
 
   if (res.status === 401) {

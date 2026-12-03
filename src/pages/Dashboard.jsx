@@ -213,28 +213,29 @@ export default function Dashboard() {
             </div>
             <div className={`stat-card tooltip-host ${data.neto >= 0 ? 'positive' : 'negative'}`}>
               <div className="stat-card-top">
-                <div className="label">Neto (caja)</div>
+                <div className="label">Caja (lo que debería haber)</div>
                 <span className="stat-icon">{ICONOS_STAT.neto}</span>
               </div>
               <div className="value">{formatoMoneda(data.neto)}</div>
               {dataAnterior && <Tendencia actual={data.neto} anterior={dataAnterior.neto} />}
               <div className="tooltip-panel">
-                <div className="tooltip-fila">
-                  <span>Ingresos</span>
-                  <span>{formatoMoneda(data.ingresos)}</span>
-                </div>
-                <div className="tooltip-fila">
-                  <span>− Gastos (incluye stock y retiros)</span>
-                  <span>{formatoMoneda(data.gastos_total ?? data.dona_gastos_por_tipo.reduce((acc, g) => acc + Number(g.total || 0), 0))}</span>
-                </div>
-                {data.gastos_retiros > 0 && (
-                  <div className="tooltip-fila muted"><span>de los cuales retiros</span><span>{formatoMoneda(data.gastos_retiros)}</span></div>
-                )}
-                <div className="tooltip-separador" />
-                <div className="tooltip-fila tooltip-total">
-                  <span>Neto</span>
-                  <span>{formatoMoneda(data.neto)}</span>
-                </div>
+                {data.caja ? (
+                  <>
+                    <div className="tooltip-fila"><strong>💵 Efectivo</strong><strong>{formatoMoneda(data.caja.efectivo)}</strong></div>
+                    <div className="tooltip-fila muted"><span>+ Ventas cobradas</span><span>{formatoMoneda(data.caja.efectivo_ventas)}</span></div>
+                    {data.caja.efectivo_cobros_cc > 0 && <div className="tooltip-fila muted"><span>+ Cobros de cta. cte.</span><span>{formatoMoneda(data.caja.efectivo_cobros_cc)}</span></div>}
+                    <div className="tooltip-fila muted"><span>− Gastos en efectivo</span><span>{formatoMoneda(data.caja.efectivo_gastos)}</span></div>
+                    <div className="tooltip-separador" />
+                    <div className="tooltip-fila"><strong>🏦 Transferencia / MP</strong><strong>{formatoMoneda(data.caja.banco)}</strong></div>
+                    <div className="tooltip-fila muted"><span>+ Ventas cobradas (sin comisión MP)</span><span>{formatoMoneda(data.caja.banco_ventas)}</span></div>
+                    {data.caja.banco_cobros_cc > 0 && <div className="tooltip-fila muted"><span>+ Cobros de cta. cte.</span><span>{formatoMoneda(data.caja.banco_cobros_cc)}</span></div>}
+                    <div className="tooltip-fila muted"><span>− Gastos por transferencia</span><span>{formatoMoneda(data.caja.banco_gastos)}</span></div>
+                    {data.gastos_retiros > 0 && <div className="tooltip-fila muted"><span>(los gastos incluyen retiros por</span><span>{formatoMoneda(data.gastos_retiros)})</span></div>}
+                    <div className="muted" style={{ fontSize: 11, marginTop: 6, maxWidth: 260, whiteSpace: 'normal' }}>Lo fiado no cuenta hasta que el cliente paga. Los gastos se cuentan como efectivo salvo que los cargues como transferencia.</div>
+                    <div className="tooltip-separador" />
+                    <div className="tooltip-fila tooltip-total"><span>Total en caja</span><span>{formatoMoneda(data.neto)}</span></div>
+                  </>
+                ) : null}
               </div>
             </div>
             <div className="stat-card">

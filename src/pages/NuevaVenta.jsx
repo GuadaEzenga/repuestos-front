@@ -47,6 +47,7 @@ export default function NuevaVenta() {
   const [tecnicoManual, setTecnicoManual] = useState(false);
   // Venta fiada: el cliente la paga despues. El precio sale de la forma de pago elegida.
   const [enCuenta, setEnCuenta] = useState(false);
+  const [tituloCC, setTituloCC] = useState('');
   const [clienteBuscadorEnfocado, setClienteBuscadorEnfocado] = useState(false);
   const [presupuestoCargado, setPresupuestoCargado] = useState(null); // numero del presupuesto que se cargo al carrito, si vino de ahi
   const [presupuestoYaFacturado, setPresupuestoYaFacturado] = useState(false);
@@ -291,6 +292,7 @@ export default function NuevaVenta() {
     setClienteSeleccionado(null);
     setTecnicoManual(Number(detalle.descuento_tecnico_pct) === 1 && !detalle.cliente_id);
     setEnCuenta(false);
+    setTituloCC('');
     setPresupuestoCargado(detalle.numero);
     setPresupuestoYaFacturado(!!detalle.afip_cae);
     setDetalleKits(!!detalle.detalle_kits);
@@ -507,6 +509,7 @@ export default function NuevaVenta() {
         facturacion: facturacionVenta.facturacion,
         tecnico: !clienteSeleccionado && tecnicoManual,
         en_cuenta_corriente: enCuenta,
+        titulo_cc: enCuenta ? tituloCC.trim() || null : null,
       };
       const venta = await api.post('/ventas', body);
       setRevisando(false);
@@ -566,6 +569,7 @@ export default function NuevaVenta() {
     setClienteSeleccionado(null);
     setTecnicoManual(false);
     setEnCuenta(false);
+    setTituloCC('');
     setBusquedaCliente('');
     setMetodoPago('efectivo');
     setCuotas(1);
@@ -760,12 +764,14 @@ export default function NuevaVenta() {
                     const clave = `${r.kind}-${r.id}`;
                     return (
                       <li key={clave} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }} onClick={() => agregarItemClick(r)}>
-                        <input
-                          type="checkbox"
-                          checked={seleccionBusqueda.has(clave)}
-                          onChange={() => toggleSeleccionBusqueda(r)}
-                          onClick={(e) => e.stopPropagation()}
-                        />
+                        <label className="check-area" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            className="check-grande"
+                            checked={seleccionBusqueda.has(clave)}
+                            onChange={() => toggleSeleccionBusqueda(r)}
+                          />
+                        </label>
                         {r.kind === 'producto' && <Miniatura productoId={r.id} cantidadImagenes={r.cantidad_imagenes} tam={32} descripcion={r.descripcion} />}
                         <span style={{ flex: 1 }}>
                           {r.kind === 'producto' && r.codigo && <span className="muted">#{r.codigo} — </span>}{r.descripcion}
@@ -795,7 +801,7 @@ export default function NuevaVenta() {
                   <>
                     <tr key={idx}>
                       <td>
-                        <input type="checkbox" checked={lineasSeleccionadas.has(idx)} onChange={() => toggleLineaSeleccionada(idx)} />
+                        <label className="check-area"><input type="checkbox" className="check-grande" checked={lineasSeleccionadas.has(idx)} onChange={() => toggleLineaSeleccionada(idx)} /></label>
                       </td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -993,6 +999,12 @@ export default function NuevaVenta() {
                   ? `No se cobra ahora: el total (con el precio de "${labelMetodo(metodoPago)}") se suma a la cuenta de ${clienteSeleccionado.nombre} ${clienteSeleccionado.apellido || ''}.`.trim()
                   : 'Elegí un cliente de la agenda: la venta se suma a su cuenta corriente.'}
               </p>
+            )}
+            {enCuenta && (
+              <label className="campo" style={{ marginTop: 8 }}>
+                <span>Nombre o descripción de esta venta (opcional)</span>
+                <input type="text" maxLength={120} value={tituloCC} onChange={(e) => setTituloCC(e.target.value)} placeholder="Ej: repuestos para el negocio de Pérez" />
+              </label>
             )}
             {esMetodoCredito(metodoPago) && (
               <label className="campo" style={{ marginTop: 10 }}>
