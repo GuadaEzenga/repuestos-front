@@ -41,6 +41,7 @@ export default function Devoluciones() {
   // Forma de pago de la devolución/cambio (arranca en la de la venta).
   const [metodoDevolucion, setMetodoDevolucion] = useState('efectivo');
   const [guardando, setGuardando] = useState(false);
+  const [montoManual, setMontoManual] = useState(''); // importe final puesto a mano (opcional)
   const [error, setError] = useState(null);
   const [ultimoResultado, setUltimoResultado] = useState(null);
   const [config, setConfig] = useState(null);
@@ -156,6 +157,9 @@ export default function Devoluciones() {
   const nuevosValidos = nuevos.map((n) => ({ producto: n.producto, cantidad: parseNumero(n.cantidad) }));
   const nuevosIncompletos = tipo === 'cambio' && (nuevosValidos.length === 0 || nuevosValidos.some((n) => n.cantidad == null || n.cantidad <= 0));
 
+  // Si lo calculado cambia (otro producto, cantidad, forma de pago...), se descarta el monto a mano.
+  useEffect(() => { setMontoManual(''); }, [cantidadesDevolver, tipo, nuevos, metodoDevolucion, ventaSeleccionada]);
+
   async function confirmar(e) {
     e.preventDefault();
     if (devueltosElegidos.length === 0 || excedeAlgunItem || nuevosIncompletos) return;
@@ -168,8 +172,10 @@ export default function Devoluciones() {
         nuevos: tipo === 'cambio' ? nuevosValidos.map((n) => ({ producto_id: n.producto.id, cantidad: n.cantidad })) : [],
         notas: notas || null,
         metodo_pago: metodoDevolucion,
+        monto_manual: montoManualNum,
       });
       setUltimoResultado(resultado);
+      setMontoManual('');
       setVentaSeleccionada(null);
       setCantidadesDevolver({});
       setNuevos([]);
@@ -244,6 +250,15 @@ export default function Devoluciones() {
     return { montoDiferencia, nuevoTotal, montoDevuelto };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ventaSeleccionada, cantidadesDevolver, tipo, nuevos, unidadRedondeo, metodoDevolucion, config, devolucionesPrevias]);
+
+  // Con monto a mano, manda ese importe (mismo sentido: devolver o cobrar).
+  const montoManualNum = montoManual.trim() === '' ? null : parseNumero(montoManual);
+  const diferenciaFinal = previewDiferencia
+    ? (montoManualNum != null && previewDiferencia.montoDiferencia !== 0
+        ? (previewDiferencia.montoDiferencia < 0 ? -montoManualNum : montoManualNum)
+        : previewDiferencia.montoDiferencia)
+    : 0;
+  const nuevoTotalFinal = previewDiferencia ? Math.round((Number(ventaSeleccionada.total) + diferenciaFinal) * 100) / 100 : 0;
 
   return (
     <div className="page">
@@ -439,10 +454,16 @@ export default function Devoluciones() {
               <div className="factura-box" style={{ marginBottom: 10 }}>
                 <p style={{ margin: 0 }}>
                   {previewDiferencia.montoDiferencia < 0 ? 'Le devolvés al cliente' : previewDiferencia.montoDiferencia > 0 ? 'El cliente te paga' : 'Sin diferencia'}:{' '}
-                  <strong>{formatoMoneda(Math.abs(previewDiferencia.montoDiferencia))}</strong>
+                  <strong>{formatoMoneda(Math.abs(diferenciaFinal))}</strong>
                   {previewDiferencia.montoDiferencia !== 0 && <> en <strong>{labelMetodo(metodoDevolucion)}</strong></>}
-                  {' '}— nuevo total de la venta: <strong>{formatoMoneda(previewDiferencia.nuevoTotal)}</strong>
+                  {' '}— nuevo total de la venta: <strong>{formatoMoneda(nuevoTotalFinal)}</strong>
                 </p>
+                {previewDiferencia.montoDiferencia !== 0 && (
+                  <label className="campo" style={{ marginTop: 8 }}>
+                    <span>Cambiar el importe a mano (opcional) — calculado: {formatoMoneda(Math.abs(previewDiferencia.montoDiferencia))}</span>
+                    <input type="text" inputMode="decimal" value={montoManual} onChange={(e) => setMontoManual(e.target.value)} placeholder="Ej: 1400" style={{ maxWidth: 180 }} />
+                  </label>
+                )}
               </div>
             )}
 
