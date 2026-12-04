@@ -556,6 +556,24 @@ export default function ProductosLista() {
     }
   }
 
+  // Da de baja un ingreso de stock cargado mal: se descuenta lo que quedaba de ese ingreso.
+  async function darDeBajaLote(productoId, l) {
+    const quedan = Number(l.cantidad);
+    const ok = await confirm(
+      `¿Dar de baja este ingreso? Se descuentan ${quedan} unidad(es) del stock del producto. Si ya se vendió algo de este ingreso, esas ventas se respetan.`,
+      { danger: true, confirmLabel: 'Dar de baja' }
+    );
+    if (!ok) return;
+    try {
+      await api.delete(`/productos/${productoId}/lotes/${l.id}`);
+      await refrescarDetalle(productoId);
+      await refrescarTabla();
+      toast('Ingreso dado de baja ✓');
+    } catch (err) {
+      toast(err.message, { type: 'error', duration: 7000 });
+    }
+  }
+
   // --- Restock rápido (dentro del modal) ---
   async function confirmarRestock(producto) {
     if (!producto.codigo) {
@@ -1244,7 +1262,11 @@ export default function ProductosLista() {
                                     </>
                                   ) : '—'}
                                 </td>
-                                <td><button type="button" className="btn-link" onClick={() => abrirEditarLote(l)}>Editar</button></td>
+                                <td style={{ whiteSpace: 'nowrap' }}>
+                                  <button type="button" className="btn-link" onClick={() => abrirEditarLote(l)}>Editar</button>
+                                  {' '}
+                                  <button type="button" className="btn-link-danger" onClick={() => darDeBajaLote(detalleAbiertoId, l)} title="Para un ingreso cargado mal: se descuenta ese stock">Dar de baja</button>
+                                </td>
                               </tr>
                             );
                           })}

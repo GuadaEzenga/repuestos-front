@@ -171,7 +171,7 @@ export default function HistorialStock() {
                 title="Para un ingreso cargado por error: se descuenta ese stock del producto"
                 onClick={async () => {
                   const ok = await confirm(
-                    `¿Dar de baja este ingreso de ${numero(detalle.cantidad_original)} unidad(es) de ${detalle.descripcion}? Se descuentan ${numero(detalle.cantidad_restante)} del stock y deja de figurar en el historial.`,
+                    `¿Dar de baja este ingreso de ${numero(detalle.cantidad_original)} unidad(es) de ${detalle.descripcion}? Se descuentan ${numero(detalle.cantidad_restante)} del stock. Si ya se vendió algo de este ingreso, esas ventas se respetan.`,
                     { danger: true, confirmLabel: 'Dar de baja' }
                   );
                   if (!ok) return;
@@ -190,7 +190,7 @@ export default function HistorialStock() {
               >
                 {dandoDeBaja ? 'Dando de baja...' : 'Dar de baja este ingreso'}
               </button>
-              <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>Solo se puede si no se vendió nada de este ingreso. Si la cantidad estaba mal, corregila en el producto.</p>
+              <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>Para un ingreso cargado mal. Si todavía no se vendió nada de él, desaparece del historial; si ya se vendió algo, queda solo lo vendido y se descuenta el resto del stock.</p>
             </div>
           </div>
         </div>
