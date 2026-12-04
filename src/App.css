@@ -1435,3 +1435,23 @@ textarea, select {
 /* Casilla grande para seleccionar varios productos (facil de acertar con el mouse o el dedo) */
 .check-area { display: inline-flex; align-items: center; justify-content: center; padding: 8px 10px; margin: -8px -4px; cursor: pointer; }
 .check-grande { width: 24px; height: 24px; cursor: pointer; accent-color: var(--primary, #2563eb); }
+
+/* --- Recarga de gas: cada recarga es una tarjeta con campos etiquetados --- */
+.recarga-opcion { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; padding: 8px 10px; background: var(--bg); border-radius: 8px; margin-bottom: 10px; cursor: pointer; }
+.recarga-opcion input { margin-top: 2px; width: 18px; height: 18px; flex-shrink: 0; }
+.recarga-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; background: var(--surface); }
+.recarga-grid { display: grid; grid-template-columns: 1fr 110px; gap: 10px 12px; align-items: end; }
+.recarga-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.recarga-campo-ancho { grid-column: span 1; }
+.recarga-campo-kg { grid-column: 2; grid-row: 1; }
+.recarga-campo-ancho:first-child { grid-column: 1; grid-row: 1; }
+.recarga-campo-ancho:last-child { grid-column: 1 / -1; grid-row: 2; }
+.recarga-etiqueta { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.recarga-campo input { width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; text-align: center; font-size: 15px; box-sizing: border-box; }
+.recarga-preview { margin: 10px 0 0; font-size: 13px; }
+.recarga-acciones { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.buscador-chip-ancho { align-items: flex-start; }
+.buscador-chip-ancho .buscador-chip-texto { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; }
+.buscador-mini-ancho input { padding: 10px 12px; font-size: 14px; }
+.buscador-mini-ancho .buscador-mini-lista { min-width: 0; max-height: 300px; }
+.buscador-mini-ancho .buscador-mini-lista li { font-size: 13px; }

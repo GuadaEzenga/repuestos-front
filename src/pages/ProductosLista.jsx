@@ -267,6 +267,7 @@ export default function ProductosLista() {
   const [productosTodos, setProductosTodos] = useState([]);
   const [recargaFilas, setRecargaFilas] = useState([]);
   const [recargaGuardandoId, setRecargaGuardandoId] = useState(null);
+  const [recargaActualizarPrecio, setRecargaActualizarPrecio] = useState(true);
   const [recargaErrores, setRecargaErrores] = useState({});
 
   // --- Importación masiva desde Excel (exportado como CSV) ---
@@ -679,9 +680,10 @@ export default function ProductosLista() {
         garrafa_id: fila.garrafaId,
         gas_id: fila.gasId,
         cantidad: cantidadNum,
+        actualizar_precio: recargaActualizarPrecio,
       });
       toast(
-        `Recarga hecha: "${resultado.gas.descripcion}" quedó con ${resultado.gas.stock}kg de stock, y se le descontó 1 unidad a "${resultado.garrafa.descripcion}" (stock ${resultado.garrafa.stock}).`,
+        `Recarga hecha: "${resultado.gas.descripcion}" quedó con ${resultado.gas.stock}kg de stock${resultado.precio_kg != null ? ` a ${formatoMoneda(resultado.precio_kg)} el kg` : ''}, y se le descontó 1 unidad a "${resultado.garrafa.descripcion}" (stock ${resultado.garrafa.stock}).`,
         { duration: 6000 }
       );
       cargar(categoriaFiltro);
@@ -994,47 +996,79 @@ export default function ProductosLista() {
               <button type="button" className="modal-cerrar" onClick={() => setMostrarRecarga(false)} aria-label="Cerrar">×</button>
             </div>
             <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
-              Se descuenta 1 unidad de la garrafa elegida y el stock del gas x kg se reemplaza (no se suma) por la cantidad que traía esa garrafa.
+              Se descuenta 1 unidad de la garrafa elegida y el stock del gas x kg se reemplaza (no se suma) por los kilos que traía esa garrafa.
             </p>
             <div className="modal-body">
-              {recargaFilas.map((fila) => (
-                <Fragment key={fila.id}>
-                  <div className="recarga-fila">
-                    <BuscadorProducto
-                      productos={productosTodos}
-                      value={fila.garrafaId}
-                      onChange={(id) => actualizarFilaRecarga(fila.id, 'garrafaId', id)}
-                      placeholder="Garrafa (buscá ej. r410 11)"
-                    />
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="kg"
-                      value={fila.cantidad}
-                      onChange={(e) => actualizarFilaRecarga(fila.id, 'cantidad', e.target.value)}
-                    />
-                    <span className="recarga-flecha">→</span>
-                    <BuscadorProducto
-                      productos={productosTodos}
-                      value={fila.gasId}
-                      onChange={(id) => actualizarFilaRecarga(fila.id, 'gasId', id)}
-                      placeholder="Gas x kg (buscá ej. r410 kg)"
-                    />
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      disabled={recargaGuardandoId === fila.id}
-                      onClick={() => confirmarRecarga(fila)}
-                    >
-                      {recargaGuardandoId === fila.id ? 'Recargando...' : 'Recargar'}
-                    </button>
-                    <button type="button" className="recarga-quitar" title="Quitar fila" onClick={() => quitarFilaRecarga(fila.id)}>×</button>
-                    {recargaErrores[fila.id] && (
-                      <div className="error-box">{recargaErrores[fila.id]}</div>
-                    )}
-                  </div>
-                </Fragment>
-              ))}
+              <label className="recarga-opcion">
+                <input type="checkbox" checked={recargaActualizarPrecio} onChange={(e) => setRecargaActualizarPrecio(e.target.checked)} />
+                <span>Actualizar el precio del gas por kilo según el precio de la garrafa (garrafa ÷ kilos que trae)</span>
+              </label>
+              {recargaFilas.map((fila) => {
+                const garrafa = fila.garrafaId ? productosTodos.find((x) => String(x.id) === String(fila.garrafaId)) : null;
+                const gas = fila.gasId ? productosTodos.find((x) => String(x.id) === String(fila.gasId)) : null;
+                const kg = parseNumero(fila.cantidad);
+                const precioGarrafa = garrafa ? Number(garrafa.precio_lista ?? garrafa.precio) : null;
+                const precioKgNuevo = precioGarrafa > 0 && kg > 0 ? precioGarrafa / kg : null;
+                const precioKgHoy = gas ? Number(gas.precio_lista ?? gas.precio) : null;
+                return (
+                  <Fragment key={fila.id}>
+                    <div className="recarga-card">
+                      <div className="recarga-grid">
+                        <div className="recarga-campo recarga-campo-ancho">
+                          <span className="recarga-etiqueta">Garrafa que abrís</span>
+                          <BuscadorProducto
+                            ancho
+                            productos={productosTodos}
+                            value={fila.garrafaId}
+                            onChange={(id) => actualizarFilaRecarga(fila.id, 'garrafaId', id)}
+                            placeholder="Buscá la garrafa (ej. r410 11)"
+                          />
+                        </div>
+                        <div className="recarga-campo recarga-campo-kg">
+                          <span className="recarga-etiqueta">Kilos que trae</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="kg"
+                            value={fila.cantidad}
+                            onChange={(e) => actualizarFilaRecarga(fila.id, 'cantidad', e.target.value)}
+                          />
+                        </div>
+                        <div className="recarga-campo recarga-campo-ancho">
+                          <span className="recarga-etiqueta">Gas por kilo que se recarga</span>
+                          <BuscadorProducto
+                            ancho
+                            productos={productosTodos}
+                            value={fila.gasId}
+                            onChange={(id) => actualizarFilaRecarga(fila.id, 'gasId', id)}
+                            placeholder="Buscá el gas x kg (ej. r410 kg)"
+                          />
+                        </div>
+                      </div>
+                      {precioKgNuevo != null && (
+                        <p className="recarga-preview">
+                          Garrafa {formatoMoneda(precioGarrafa)} ÷ {String(kg).replace('.', ',')} kg = <strong>{formatoMoneda(precioKgNuevo)} por kg</strong>
+                          {gas && precioKgHoy > 0 && <span className="muted"> · hoy el gas x kg está {formatoMoneda(precioKgHoy)}{recargaActualizarPrecio ? ' (se va a actualizar)' : ' (no se toca)'}</span>}
+                        </p>
+                      )}
+                      <div className="recarga-acciones">
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          disabled={recargaGuardandoId === fila.id}
+                          onClick={() => confirmarRecarga(fila)}
+                        >
+                          {recargaGuardandoId === fila.id ? 'Recargando...' : 'Recargar'}
+                        </button>
+                        <button type="button" className="btn-link-danger" onClick={() => quitarFilaRecarga(fila.id)}>Quitar esta fila</button>
+                      </div>
+                      {recargaErrores[fila.id] && (
+                        <div className="error-box" style={{ marginTop: 8 }}>{recargaErrores[fila.id]}</div>
+                      )}
+                    </div>
+                  </Fragment>
+                );
+              })}
               <button type="button" className="btn-secondary" style={{ marginTop: 10, width: '100%' }} onClick={agregarFilaRecarga}>+ Agregar otra</button>
             </div>
           </div>

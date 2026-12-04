@@ -4,7 +4,7 @@ import { coincideTexto } from '../utils/busqueda';
 // Buscador compacto de un producto: se escribe por palabras sueltas en
 // cualquier orden (igual que Nueva venta) y se elige de la lista. Una vez
 // elegido queda como "chip" con su stock; la × lo vuelve a buscar.
-export default function BuscadorProducto({ productos, value, onChange, placeholder = 'Buscar producto...', maxResultados = 30 }) {
+export default function BuscadorProducto({ productos, value, onChange, placeholder = 'Buscar producto...', maxResultados = 30, ancho = false }) {
   const [texto, setTexto] = useState('');
   const [abierto, setAbierto] = useState(false);
   const [resaltado, setResaltado] = useState(0);
@@ -27,8 +27,8 @@ export default function BuscadorProducto({ productos, value, onChange, placehold
 
   if (elegido) {
     return (
-      <div className="buscador-chip" title={elegido.descripcion}>
-        <span className="buscador-chip-texto">{elegido.descripcion}</span>
+      <div className={`buscador-chip${ancho ? ' buscador-chip-ancho' : ''}`} title={elegido.descripcion}>
+        <span className="buscador-chip-texto">{elegido.codigo && ancho ? <span className="muted">#{elegido.codigo} · </span> : null}{elegido.descripcion}</span>
         <span className="buscador-chip-stock">stock {Number(elegido.stock ?? 0).toLocaleString('es-AR')}</span>
         <button type="button" aria-label="Cambiar" onClick={() => { onChange(''); setTimeout(() => inputRef.current?.focus(), 0); }}>×</button>
       </div>
@@ -36,7 +36,7 @@ export default function BuscadorProducto({ productos, value, onChange, placehold
   }
 
   return (
-    <div className="buscador-mini">
+    <div className={`buscador-mini${ancho ? ' buscador-mini-ancho' : ''}`}>
       <input
         ref={inputRef}
         value={texto}
